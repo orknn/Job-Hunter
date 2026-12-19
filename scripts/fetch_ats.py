@@ -60,6 +60,12 @@ SENIOR_HINTS = ["director", "head", "lead", "senior", "vp", "manager", "chief", 
 # {title, location, url, description, posted}
 # ──────────────────────────────────────────────
 
+class WorkdayRateLimited(Exception):
+    """Workday's Cloudflare front answered 429. Since Dec 2026 it does so for
+    most tenants when the request comes from a GitHub Actions runner. It is the
+    site's call: back off, do not retry around it."""
+
+
 def _workday_query(tenant, wd, site, search_text, offset):
     url = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
     r = requests.post(
@@ -68,6 +74,8 @@ def _workday_query(tenant, wd, site, search_text, offset):
         headers={**HEADERS, "Content-Type": "application/json"},
         timeout=TIMEOUT,
     )
+    if r.status_code == 429:
+        raise WorkdayRateLimited(tenant)
     if r.status_code != 200:
         return None
     return r.json().get("jobPostings", [])
@@ -93,6 +101,9 @@ def fetch_workday(cfg, **_):
                 if _workday_query(tenant, wd, site, "finance", 0) is not None:
                     resolved = (wd, site)
                     break
+            except WorkdayRateLimited:
+                cfg["_rate_limited"] = True
+                return None
             except requests.exceptions.RequestException:
                 continue
         if resolved:
@@ -109,6 +120,9 @@ def fetch_workday(cfg, **_):
         for offset in (0, 20, 40):
             try:
                 postings = _workday_query(tenant, wd, site, st, offset)
+            except WorkdayRateLimited:
+                cfg["_rate_limited"] = True
+                return out or None
             except requests.exceptions.RequestException:
                 break
             if not postings:
@@ -747,6 +761,9 @@ def fetch_company(company, dropped=None):
         return [], f"SKIPPED (unknown type {ats['type']})"
 
     raw = adapter(ats)
+    rate_limited = ats.pop("_rate_limited", False)
+    if raw is None and rate_limited:
+        return [], "RATE LIMITED (429)"
     if raw is None:
         # One retry after a pause, for transient timeouts and 5xx. It does not
         # help a deliberate block: Puig's board sits behind Cloudflare bot
@@ -838,11 +855,16 @@ def run_fetch():
     health = data.setdefault("source_health", {})
     health["ats_failed"] = []
     health["ats_unconfigured"] = []
+    health["ats_rate_limited"] = []
 
     print(f"🏢 Polling {len(companies)} target company career sites...\n")
     for company in companies:
+        # A 429 costs one request per tenant: no retry, no probing. Not every
+        # tenant sits behind the same front (Salesforce answers normally).
         jobs, status = fetch_company(company, dropped)
-        if "FAILED" in status:
+        if "RATE LIMITED" in status:
+            health["ats_rate_limited"].append(company["name"])
+        elif "FAILED" in status:
             health["ats_failed"].append(company["name"])
         elif status.startswith("SKIPPED"):
             health["ats_unconfigured"].append(company["name"])

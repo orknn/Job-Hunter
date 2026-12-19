@@ -10,7 +10,9 @@ GitHub Actions (Every Saturday, scheduled 06:17 UTC)
 ├── 1. FETCH — three sources, one title gate (scripts/titles.py)
 │   ├── Adzuna API → finance queries in Barcelona
 │   ├── Career sites of the target companies (Workday, Greenhouse, Ashby, …)
-│   └── LinkedIn public guest search → companies nobody thought to list
+│   ├── LinkedIn public guest search → companies nobody thought to list
+│   └── LinkedIn alert emails in Gmail (IMAP, read-only) → saved searches,
+│       login-only and relocation postings the guest search cannot see
 │
 ├── 2. SCORE — OpenAI (gpt-6.2-sol until 15 Jan 2027, then gpt-6.1-terra) → 10-dimension rubric scoring (A-D)
 │   ├── Cross-source duplicates merged first (scripts/dedupe.py)
@@ -90,6 +92,7 @@ Job Hunter/
 │   ├── fetch_jobs.py                   # Adzuna API job fetcher
 │   ├── fetch_ats.py                    # target companies' own career sites
 │   ├── fetch_linkedin.py               # LinkedIn guest search (low volume, see its docstring)
+│   ├── fetch_gmail_alerts.py           # LinkedIn alert emails from Gmail, read-only
 │   ├── llm.py                          # the one place this repo calls a model
 │   ├── dedupe.py                       # one card per role across sources; recruiter flag
 │   ├── score_jobs.py                   # rubric scorer (10 dimensions)

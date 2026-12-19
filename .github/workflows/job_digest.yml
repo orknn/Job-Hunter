@@ -48,6 +48,12 @@ jobs:
       - name: 🔗 Fetch jobs from LinkedIn search
         run: python scripts/fetch_linkedin.py
 
+      - name: 📨 Read LinkedIn alert emails (Gmail, read-only)
+        env:
+          GMAIL_USERNAME: ${{ secrets.GMAIL_USERNAME }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python scripts/fetch_gmail_alerts.py
+
       - name: 🤖 Score jobs
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
