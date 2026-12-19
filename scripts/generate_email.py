@@ -287,6 +287,12 @@ def build_coverage_html(health):
     if adzuna_failed:
         total = health.get("adzuna_total_queries") or len(adzuna_failed)
         lines.append(f'<span style="color:#f59e0b;">⚠️ Adzuna search failed for {len(adzuna_failed)} of {total} queries</span>')
+    limited = health.get("ats_rate_limited") or []
+    if limited:
+        lines.append(f'<span style="color:#f59e0b;">⚠️ Workday career sites refused automated requests (HTTP 429):</span> '
+                     f'{len(limited)} companies seen only through LinkedIn/Adzuna this week')
+    if health.get("gmail_alerts_unavailable"):
+        lines.append('<span style="color:#f59e0b;">⚠️ LinkedIn alert emails could not be read this run</span>')
     if health.get("linkedin_unavailable"):
         lines.append('<span style="color:#f59e0b;">⚠️ LinkedIn search unavailable this run</span>')
     unconfigured = health.get("ats_unconfigured") or []
