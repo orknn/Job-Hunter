@@ -4,9 +4,15 @@ Dark theme, tier bazlı gruplandırma, detaylı kartlar.
 """
 
 import os
+import sys
 import html
 import json
 from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(__file__))
+from salary import ALARM_HIGH_TOP, ALARM_MIN_TOP, alarm_level, posted_top  # noqa: E402
+
+_SYMBOL = {"EUR": "€", "USD": "$", "GBP": "£"}
 
 
 def load_scored_jobs():
@@ -132,21 +138,22 @@ def get_hqp_badge(risk):
     return f'<span style="color:{color};font-size:12px;">{icon} HQP Risk: {risk}</span>'
 
 
-def _fmt_eur(n):
-    """Format a euro amount compactly: 90000 → €90k, 1500 → €1.5k, 800 → €800."""
+def _fmt_eur(n, symbol="€"):
+    """Format an amount compactly: 90000 → €90k, 1500 → €1.5k, 800 → €800."""
     try:
         n = float(n)
     except (TypeError, ValueError):
         return None
     if n >= 1000:
         k = n / 1000
-        return f"€{k:.0f}k" if k == int(k) else f"€{k:.1f}k"
-    return f"€{int(n)}"
+        return f"{symbol}{k:.0f}k" if k == int(k) else f"{symbol}{k:.1f}k"
+    return f"{symbol}{int(n)}"
 
 
-def _salary_range(smin, smax):
+def _salary_range(smin, smax, currency=None):
     """Build an '€X-Y' string from whatever bounds are present."""
-    lo, hi = _fmt_eur(smin), _fmt_eur(smax)
+    symbol = _SYMBOL.get((currency or "EUR").upper(), f"{currency} ")
+    lo, hi = _fmt_eur(smin, symbol), _fmt_eur(smax, symbol)
     if lo and hi:
         return f"{lo}-{hi}" if lo != hi else lo
     return lo or hi
@@ -158,7 +165,7 @@ def format_salary(job):
       adzuna_predicted → 💰 €X-Y (Adzuna tahmini)   (Adzuna's ML guess)
       model_estimate   → 💰 ~€X-Y (tahmini)          (the model's rubric estimate)"""
     source = job.get("salary_source", "model_estimate")
-    rng = _salary_range(job.get("salary_min"), job.get("salary_max"))
+    rng = _salary_range(job.get("salary_min"), job.get("salary_max"), job.get("salary_currency"))
 
     if source == "posting" and rng:
         return f"💰 {rng}"
@@ -177,6 +184,43 @@ def get_seen_badge(job):
     except (KeyError, ValueError):
         return ""
     return f'<span style="color:#64748b;font-size:12px;">first seen {first}</span>'
+
+
+def build_salary_alarm_html(jobs):
+    """Top-of-mail list: postings whose OWN stated pay band reaches the bar.
+    Model estimates never count — only the number the employer published."""
+    hits = [(alarm_level(j), j) for j in jobs]
+    hits = [(lvl, j) for lvl, j in hits if lvl]
+    if not hits:
+        return ""
+    hits.sort(key=lambda h: (h[0] != "HIGH", -(posted_top(h[1]) or 0)))
+
+    rows = ""
+    for lvl, j in hits:
+        color = "#10b981" if lvl == "HIGH" else "#3b82f6"
+        badge = "🔥 ≥€120k" if lvl == "HIGH" else "💶 €100–120k"
+        rng = _salary_range(j.get("salary_min"), j.get("salary_max"), j.get("salary_currency"))
+        title = html.escape(j.get("title", ""))
+        if j.get("url"):
+            title = f'<a href="{html.escape(j["url"])}" style="color:#e2e8f0;text-decoration:none;">{title}</a>'
+        new = " · 🆕" if j.get("is_new", True) else ""
+        rows += (
+            f'<div style="padding:10px 0;border-bottom:1px solid #2d2d44;">'
+            f'<span style="background:{color}20;color:{color};padding:2px 8px;border-radius:10px;'
+            f'font-size:11px;font-weight:700;">{badge}</span> '
+            f'<span style="color:#e2e8f0;font-size:14px;font-weight:600;">{title}</span>'
+            f'<div style="color:#94a3b8;font-size:12px;margin-top:4px;">'
+            f'{html.escape(j.get("company", ""))} · {html.escape(j.get("location", ""))}'
+            f' · <b style="color:{color};">{rng}</b>{new}</div></div>')
+    return f"""
+    <div style="background:#10b98110;border:1px solid #10b98155;border-radius:12px;padding:20px;margin-bottom:24px;">
+      <h2 style="color:#10b981;font-size:18px;font-weight:800;margin:0 0 4px 0;">💶 Salary alarm</h2>
+      <div style="color:#94a3b8;font-size:12px;margin-bottom:8px;">
+        Posted pay band tops €{ALARM_MIN_TOP // 1000}k+ (🔥 = €{ALARM_HIGH_TOP // 1000}k+). Employer's own figures, not estimates.
+      </div>
+      {rows}
+    </div>
+    """
 
 
 # The title gate cuts far more than the scorer does; past this many its rows
@@ -449,6 +493,9 @@ def generate_email():
         </div>
       </div>
     </div>
+
+    <!-- Salary alarm: posted bands that reach the bar -->
+    {build_salary_alarm_html(jobs)}
 
     <!-- Positioning Gap Report -->
     {gap_report_html}

@@ -5,6 +5,7 @@ Gmail App Password kullanır (normal şifre DEĞİL).
 
 import os
 import sys
+import json
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -20,6 +21,19 @@ RECIPIENT = os.environ.get("RECIPIENT_EMAIL", "bicenorkun@gmail.com")
 
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 587
+
+
+def count_salary_alarms():
+    """How many postings state a pay band that reaches the alarm bar."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    from salary import alarm_level
+    path = os.path.join(os.path.dirname(__file__), "..", "data", "scored_jobs.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            jobs = json.load(f).get("scored_jobs", [])
+    except (OSError, ValueError):
+        return 0
+    return sum(1 for j in jobs if alarm_level(j))
 
 
 def send_email():
@@ -41,6 +55,9 @@ def send_email():
     # Build email
     today = datetime.now().strftime("%d %b %Y")
     subject = f"🎯 Weekly Job Digest — {today}"
+    alarms = count_salary_alarms()
+    if alarms:
+        subject = f"💶 {alarms} salary alarm{'s' if alarms != 1 else ''} · " + subject
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
