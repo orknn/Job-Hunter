@@ -32,6 +32,7 @@ import requests
 sys.path.insert(0, os.path.dirname(__file__))
 from fetch_jobs import classify_language_fit, load_target_companies, match_company  # noqa: E402
 from titles import DESCRIPTION_CAP, is_finance_title, title_gate  # noqa: E402
+from salary import parse_salary_text  # noqa: E402
 
 SEARCH_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 DETAIL_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting"
@@ -126,13 +127,18 @@ def parse_cards(html_text):
         if not title:
             continue
         posted = re.search(r'class="job-search-card__listdate[^"]*"[^>]*datetime="([^"]+)"', chunk)
-        cards.append({
+        card = {
             "id": match.group(1),
             "title": title,
             "company": _tag(chunk, "base-search-card__subtitle", "h4"),
             "location": _tag(chunk, "job-search-card__location", "span"),
             "posted": posted.group(1) if posted else "",
-        })
+        }
+        # Shown only when the poster disclosed pay ("€91,000.00/yr - …").
+        pay = _tag(chunk, "job-search-card__salary-info", "span")
+        if pay:
+            card["salary"] = pay
+        cards.append(card)
     return cards
 
 
@@ -273,8 +279,8 @@ def run():
             "company": card["company"] or "Confidential",
             "location": card["location"],
             "description": description[:DESCRIPTION_CAP],
-            "salary_min": None,
-            "salary_max": None,
+            **dict(zip(("salary_min", "salary_max", "salary_currency"),
+                       parse_salary_text(card.get("salary", "")))),
             "url": f"https://www.linkedin.com/jobs/view/{card['id']}",
             "created": card["posted"],
             "contract_type": "",

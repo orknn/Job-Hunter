@@ -25,6 +25,9 @@ GitHub Actions (Every Saturday, scheduled 06:17 UTC)
 ├── 4. ANALYZE GAPS — tally of what the ads ask for that the candidate lacks → "what to develop" paragraph
 │
 ├── 5. GENERATE — dark-theme HTML email
+│   ├── 💶 Salary alarm on top: postings whose OWN pay band tops €100k
+│   │   (🔥 €120k+). Ashby, Lever and LinkedIn bands are read; model
+│   │   estimates never count. Subject line shows the alarm count.
 │   └── Tiers A → D, then the step-down lane, the filtered-out audit list,
 │       and a coverage note naming any source that could not be searched
 │
@@ -83,6 +86,7 @@ Job Hunter/
 ├── .github/workflows/job_digest.yml    # GitHub Actions cron workflow
 ├── scripts/
 │   ├── titles.py                       # title gate shared by every fetcher
+│   ├── salary.py                       # posted pay bands + salary alarm thresholds
 │   ├── fetch_jobs.py                   # Adzuna API job fetcher
 │   ├── fetch_ats.py                    # target companies' own career sites
 │   ├── fetch_linkedin.py               # LinkedIn guest search (low volume, see its docstring)

@@ -23,6 +23,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from fetch_jobs import classify_language_fit  # noqa: E402
 from titles import DESCRIPTION_CAP, is_finance_title, title_gate  # noqa: E402
+from salary import parse_ashby_compensation, parse_lever_salary  # noqa: E402
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Job-Hunter weekly digest; personal use)"}
 TIMEOUT = 20
@@ -157,16 +158,18 @@ def fetch_lever(cfg, **_):
         r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
         if r.status_code != 200:
             return None
-        return [
-            {
+        out = []
+        for j in r.json():
+            lo, hi, cur = parse_lever_salary(j.get("salaryRange"))
+            out.append({
                 "title": j.get("text", ""),
                 "location": (j.get("categories") or {}).get("location", "") or "",
                 "url": j.get("hostedUrl", ""),
                 "description": (j.get("descriptionPlain") or "")[:DESCRIPTION_CAP],
                 "posted": "",
-            }
-            for j in r.json()
-        ]
+                "salary_min": lo, "salary_max": hi, "salary_currency": cur,
+            })
+        return out
     except requests.exceptions.RequestException:
         return None
 
@@ -297,13 +300,17 @@ def fetch_jobvite(cfg, **_):
 
 def fetch_ashby(cfg, **_):
     board = cfg["board"]
-    url = f"https://api.ashbyhq.com/posting-api/job-board/{board}"
+    # includeCompensation: the posted pay band (EU pay-transparency postings
+    # carry one) — the only real salary figure an ATS gives us.
+    url = f"https://api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true"
     try:
         r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
         if r.status_code != 200:
             return None
         return [
             {
+                **dict(zip(("salary_min", "salary_max", "salary_currency"),
+                           parse_ashby_compensation(j.get("compensation")))),
                 "title": j.get("title", ""),
                 # A posting open in "London" with Barcelona as a secondary
                 # location is still a Barcelona role.
@@ -782,8 +789,9 @@ def fetch_company(company, dropped=None):
             "company": company["name"],
             "location": r["location"] or "Spain",
             "description": r["description"],
-            "salary_min": None,
-            "salary_max": None,
+            "salary_min": r.get("salary_min"),
+            "salary_max": r.get("salary_max"),
+            "salary_currency": r.get("salary_currency"),
             "url": r["url"],
             "created": r["posted"],
             "contract_type": "",

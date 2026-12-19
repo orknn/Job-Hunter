@@ -75,7 +75,7 @@ def dedupe_jobs(jobs, targets):
         if not (keep.get("salary_min") or keep.get("salary_max")):
             paid = next((c for c in others if c.get("salary_min") or c.get("salary_max")), None)
             if paid:
-                for field in ("salary_min", "salary_max", "salary_is_predicted"):
+                for field in ("salary_min", "salary_max", "salary_currency", "salary_is_predicted"):
                     if field in paid:
                         keep[field] = paid[field]
         also = sorted({source_label(c) for c in others} - {source_label(keep)})

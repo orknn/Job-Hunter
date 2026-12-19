@@ -1892,5 +1892,22 @@
       "type": "none",
       "note": "No public endpoint found yet — covered through Adzuna and LinkedIn search"
     }
+  },
+  {
+    "id": 100,
+    "name": "Joko",
+    "sector": "Consumer AI / Fintech",
+    "tier": "B",
+    "target_role": "Head of Finance / VP Finance",
+    "tc_min": 110000,
+    "tc_max": 150000,
+    "working_model": "Remote (Spain) / Hybrid",
+    "hqp_sponsor": false,
+    "english_first": true,
+    "notes": "Paris HQ, Barcelona office; profitable cashback + AI shopping app. Posts pay bands on Ashby. TC band is an estimate",
+    "ats": {
+      "type": "ashby",
+      "board": "joko"
+    }
   }
 ]
