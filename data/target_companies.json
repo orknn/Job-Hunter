@@ -942,8 +942,9 @@
     "english_first": true,
     "notes": "BCN office. Tier and TC band are estimates — not verified",
     "ats": {
-      "type": "lever",
-      "company": "qonto"
+      "type": "ashby",
+      "board": "qonto",
+      "note": "Found by discover run, 19 Dec 2026"
     }
   },
   {

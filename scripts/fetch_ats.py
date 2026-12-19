@@ -829,10 +829,6 @@ def fetch_company(company, dropped=None):
     return jobs, f"OK ({len(raw)} raw → {len(jobs)} finance/ES)"
 
 
-# After this many Workday tenants answer 429, the rest are skipped for the run.
-WORKDAY_429_LIMIT = 3
-
-
 def run_fetch():
     companies = load_companies()
     data_path = os.path.join(os.path.dirname(__file__), "..", "data", "fetched_jobs.json")
@@ -860,19 +856,14 @@ def run_fetch():
     health["ats_failed"] = []
     health["ats_unconfigured"] = []
     health["ats_rate_limited"] = []
-    workday_429 = 0
 
     print(f"🏢 Polling {len(companies)} target company career sites...\n")
     for company in companies:
-        is_workday = (company.get("ats") or {}).get("type") == "workday"
-        if is_workday and workday_429 >= WORKDAY_429_LIMIT:
-            # Workday is refusing this runner; asking 15 more tenants only adds load.
-            jobs, status = [], "SKIPPED (Workday rate-limiting this runner)"
-        else:
-            jobs, status = fetch_company(company, dropped)
-        if "RATE LIMITED" in status or "rate-limiting" in status:
+        # A 429 costs one request per tenant: no retry, no probing. Not every
+        # tenant sits behind the same front (Salesforce answers normally).
+        jobs, status = fetch_company(company, dropped)
+        if "RATE LIMITED" in status:
             health["ats_rate_limited"].append(company["name"])
-            workday_429 += is_workday
         elif "FAILED" in status:
             health["ats_failed"].append(company["name"])
         elif status.startswith("SKIPPED"):

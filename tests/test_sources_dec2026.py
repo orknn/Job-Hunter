@@ -66,7 +66,7 @@ class WorkdayRateLimitTests(unittest.TestCase):
         sleep.assert_not_called()                 # no retry pause either
         self.assertNotIn("_rate_limited", company["ats"])
 
-    def test_run_skips_remaining_workday_after_limit(self):
+    def test_run_asks_each_workday_tenant_once(self):
         companies = [{"name": f"WD{i}", "tier": "A", "tc_min": 1, "tc_max": 2,
                       "ats": {"type": "workday", "tenant": f"t{i}", "wd_candidates": ["wd3"],
                               "site_candidates": ["X"]}} for i in range(6)]
@@ -77,7 +77,7 @@ class WorkdayRateLimitTests(unittest.TestCase):
              patch.object(fetch_ats.time, "sleep"):
             fetch_ats.run_fetch()
             data = json.load(open(_join(tmp, "fetched_jobs.json")))
-        self.assertEqual(post.call_count, fetch_ats.WORKDAY_429_LIMIT)
+        self.assertEqual(post.call_count, 6)
         self.assertEqual(len(data["source_health"]["ats_rate_limited"]), 6)
         self.assertEqual(data["source_health"]["ats_failed"], [])
 
